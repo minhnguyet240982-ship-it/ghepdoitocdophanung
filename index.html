@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game Ghép Thẻ Hóa Học</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Quicksand', sans-serif; }
+    
+    .card {
+      perspective: 1000px;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    
+    .card:hover:not(.matched):not(.selected) {
+      transform: scale(1.03);
+    }
+    
+    .card.selected {
+      animation: pulse 0.5s ease-in-out infinite;
+    }
+    
+    .card.matched {
+      opacity: 0.8;
+      pointer-events: none;
+      background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+    }
+    
+    .card.correct {
+      animation: correctMatch 0.6s ease;
+    }
+    
+    .card.wrong {
+      animation: wrongMatch 0.5s ease;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.5); }
+      50% { transform: scale(1.02); box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.7); }
+    }
+    
+    @keyframes correctMatch {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); background: linear-gradient(135deg, #ef4444, #dc2626); }
+      100% { transform: scale(1); }
+    }
+    
+    @keyframes wrongMatch {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-10px); background: linear-gradient(135deg, #ef4444, #dc2626); }
+      40%, 80% { transform: translateX(10px); background: linear-gradient(135deg, #ef4444, #dc2626); }
+    }
+    
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes confetti {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+    }
+    
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      animation: confetti 1s ease-out forwards;
+    }
+    
+    .score-change {
+      animation: scorePopup 0.8s ease-out forwards;
+    }
+    
+    @keyframes scorePopup {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-30px) scale(1.5); opacity: 0; }
+    }
+    
+    .timer-warning {
+      animation: timerBlink 0.5s ease-in-out infinite;
+    }
+    
+    @keyframes timerBlink {
+      0%, 100% { color: #ef4444; }
+      50% { color: #fbbf24; }
+    }
+    
+    .card-type-a {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    }
+    
+    .card-type-b {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full overflow-auto">
+  <div id="app" class="min-h-full w-full bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-4 md:p-6">
+   <!-- Header -->
+   <div class="text-center mb-6">
+    <h1 id="game-title" class="text-2xl md:text-4xl font-bold text-white mb-2 drop-shadow-lg">🧪 Game Ghép Thẻ Hóa Học</h1>
+    <p class="text-purple-200 text-sm md:text-base">Ghép các khái niệm với định nghĩa tương ứng</p>
+   </div><!-- Game Stats -->
+   <div class="max-w-4xl mx-auto mb-6">
+    <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4">
+     <!-- Timer -->
+     <div class="flex items-center gap-3 bg-slate-800/50 rounded-xl px-4 py-2">
+      <span class="text-2xl">⏱️</span>
+      <div>
+       <p id="timer-label" class="text-xs text-purple-300">Thời gian còn lại</p>
+       <p id="timer" class="text-2xl font-bold text-white">02:00</p>
+      </div>
+     </div><!-- Score -->
+     <div class="flex items-center gap-3 bg-slate-800/50 rounded-xl px-4 py-2 relative">
+      <span class="text-2xl">🏆</span>
+      <div>
+       <p class="text-xs text-purple-300">Điểm số</p>
+       <p id="score" class="text-2xl font-bold text-yellow-400">0</p>
+      </div>
+      <div id="score-popup" class="absolute -top-2 right-2 font-bold text-lg hidden"></div>
+     </div><!-- Matches -->
+     <div class="flex items-center gap-3 bg-slate-800/50 rounded-xl px-4 py-2">
+      <span class="text-2xl">✅</span>
+      <div>
+       <p class="text-xs text-purple-300">Cặp đã ghép</p>
+       <p id="matches" class="text-2xl font-bold text-green-400">0/6</p>
+      </div>
+     </div><!-- Current Group -->
+     <div class="flex items-center gap-3 bg-slate-800/50 rounded-xl px-4 py-2">
+      <span class="text-2xl">👥</span>
+      <div>
+       <p class="text-xs text-purple-300">Lượt của</p>
+       <p id="current-group" class="text-xl font-bold text-blue-400">Nhóm 1</p>
+      </div>
+     </div>
+    </div>
+   </div><!-- Game Board -->
+   <div id="game-board" class="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+    <!-- Cards will be inserted here -->
+   </div><!-- Rules -->
+   <div class="max-w-4xl mx-auto bg-white/5 backdrop-blur-sm rounded-2xl p-4 mb-6">
+    <h3 class="text-white font-bold mb-2 flex items-center gap-2"><span>📋</span> Luật chơi</h3>
+    <ul class="text-purple-200 text-sm space-y-1">
+     <li>• Chọn 2 thẻ có nội dung tương ứng để ghép cặp</li>
+     <li>• <span class="text-green-400 font-semibold">+10 điểm</span> mỗi cặp đúng</li>
+     <li>• <span class="text-red-400 font-semibold">-5 điểm</span> và nhường lượt nếu ghép sai</li>
+     <li>• Hoàn thành 6 cặp trong 2 phút để chiến thắng!</li>
+    </ul>
+   </div><!-- Control Buttons -->
+   <div class="flex justify-center gap-4 mb-6">
+    <button id="start-btn" onclick="startGame()" class="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-3 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all duration-200 flex items-center gap-2"> <span>▶️</span> Bắt đầu </button> <button id="reset-btn" onclick="resetGame()" class="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold py-3 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all duration-200 flex items-center gap-2"> <span>🔄</span> Chơi lại </button>
+   </div><!-- Game Over Modal -->
+   <div id="game-over-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-gradient-to-br from-slate-800 to-purple-900 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border border-purple-500/30">
+     <div id="modal-icon" class="text-6xl mb-4">
+      🎉
+     </div>
+     <h2 id="modal-title" class="text-3xl font-bold text-white mb-2">Xuất sắc!</h2>
+     <p id="modal-message" class="text-purple-200 mb-4">Bạn đã hoàn thành game!</p>
+     <div class="bg-white/10 rounded-xl p-4 mb-6">
+      <p class="text-purple-300 text-sm">Điểm cuối cùng</p>
+      <p id="final-score" class="text-4xl font-bold text-yellow-400">0</p>
+     </div><button onclick="resetGame()" class="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-3 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all duration-200"> 🔄 Chơi lại </button>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Card data - 6 pairs
+    const cardPairs = [
+      {
+        id: 1,
+        typeA: { text: "Phương trình tốc độ phản ứng", type: "concept" },
+        typeB: { text: "Biểu thức toán học biểu diễn mối quan hệ giữa tốc độ phản ứng và nồng độ các chất phản ứng.", type: "definition" }
+      },
+      {
+        id: 2,
+        typeA: { text: "Dạng tổng quát của phương trình tốc độ", type: "concept" },
+        typeB: { text: "v = k[A]^m[B]^n", type: "definition" }
+      },
+      {
+        id: 3,
+        typeA: { text: "Hằng số tốc độ phản ứng (k)", type: "concept" },
+        typeB: { text: "Đại lượng đặc trưng cho bản chất phản ứng và phụ thuộc vào nhiệt độ.", type: "definition" }
+      },
+      {
+        id: 4,
+        typeA: { text: "Nồng độ chất phản ứng tăng", type: "concept" },
+        typeB: { text: "Số va chạm hiệu quả giữa các phân tử tăng → tốc độ phản ứng tăng.", type: "definition" }
+      },
+      {
+        id: 5,
+        typeA: { text: "Ý nghĩa của số mũ m hoặc n", type: "concept" },
+        typeB: { text: "Cho biết mức độ ảnh hưởng của nồng độ chất đó đến tốc độ phản ứng.", type: "definition" }
+      },
+      {
+        id: 6,
+        typeA: { text: "Khi tăng nhiệt độ", type: "concept" },
+        typeB: { text: "Giá trị hằng số tốc độ k tăng.", type: "definition" }
+      }
+    ];
+
+    // Game state
+    let gameState = {
+      cards: [],
+      selectedCards: [],
+      matchedPairs: 0,
+      score: 0,
+      timeLeft: 120,
+      timer: null,
+      isPlaying: false,
+      currentGroup: 1,
+      totalGroups: 2
+    };
+
+    // Default config
+    const defaultConfig = {
+      game_title: "🧪 Game Ghép Thẻ Hóa Học",
+      time_limit_label: "Thời gian còn lại",
+      background_color: "#1e1b4b",
+      primary_color: "#3b82f6",
+      text_color: "#ffffff",
+      accent_color: "#a855f7",
+      secondary_color: "#10b981",
+      font_family: "Quicksand",
+      font_size: 16
+    };
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const title = document.getElementById('game-title');
+          const timerLabel = document.getElementById('timer-label');
+          
+          if (title) title.textContent = config.game_title || defaultConfig.game_title;
+          if (timerLabel) timerLabel.textContent = config.time_limit_label || defaultConfig.time_limit_label;
+          
+          // Apply font
+          const font = config.font_family || defaultConfig.font_family;
+          document.body.style.fontFamily = `${font}, sans-serif`;
+          
+          // Apply font size
+          const baseSize = config.font_size || defaultConfig.font_size;
+          document.querySelectorAll('h1').forEach(el => el.style.fontSize = `${baseSize * 2}px`);
+          document.querySelectorAll('p, li').forEach(el => el.style.fontSize = `${baseSize}px`);
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+            },
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (v) => { config.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (v) => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+            },
+            {
+              get: () => config.secondary_color || defaultConfig.secondary_color,
+              set: (v) => { config.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["time_limit_label", config.time_limit_label || defaultConfig.time_limit_label]
+        ])
+      });
+    }
+
+    // Shuffle array
+    function shuffleArray(array) {
+      const shuffled = [...array];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    // Create cards from pairs
+    function createCards() {
+      const cards = [];
+      cardPairs.forEach(pair => {
+        cards.push({
+          id: `A${pair.id}`,
+          pairId: pair.id,
+          text: pair.typeA.text,
+          type: 'A',
+          matched: false
+        });
+        cards.push({
+          id: `B${pair.id}`,
+          pairId: pair.id,
+          text: pair.typeB.text,
+          type: 'B',
+          matched: false
+        });
+      });
+      return shuffleArray(cards);
+    }
+
+    // Render game board
+    function renderBoard() {
+      const board = document.getElementById('game-board');
+      board.innerHTML = '';
+      
+      gameState.cards.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = `card ${card.type === 'A' ? 'card-type-a' : 'card-type-b'} ${card.matched ? 'matched' : ''} rounded-xl p-3 md:p-4 min-h-[100px] md:min-h-[120px] flex items-center justify-center text-center shadow-lg`;
+        cardEl.dataset.cardId = card.id;
+        cardEl.style.animationDelay = `${index * 0.05}s`;
+        cardEl.style.animation = 'fadeInUp 0.4s ease forwards';
+        cardEl.style.opacity = '0';
+        
+        const icon = card.type === 'A' ? '🔬' : '📝';
+        const typeLabel = card.type === 'A' ? 'Khái niệm' : 'Định nghĩa';
+        
+        cardEl.innerHTML = `
+          <div class="w-full">
+            <div class="text-xs text-white/70 mb-1">${icon} ${typeLabel}</div>
+            <p class="text-white text-xs md:text-sm font-medium leading-tight">${card.text}</p>
+          </div>
+        `;
+        
+        cardEl.addEventListener('click', () => selectCard(card.id));
+        board.appendChild(cardEl);
+      });
+    }
+
+    // Select card
+    function selectCard(cardId) {
+      if (!gameState.isPlaying) return;
+      
+      const card = gameState.cards.find(c => c.id === cardId);
+      if (!card || card.matched) return;
+      
+      // Check if already selected
+      if (gameState.selectedCards.find(c => c.id === cardId)) {
+        // Deselect
+        gameState.selectedCards = gameState.selectedCards.filter(c => c.id !== cardId);
+        updateCardVisual(cardId, false);
+        return;
+      }
+      
+      // Can only select 2 cards
+      if (gameState.selectedCards.length >= 2) return;
+      
+      gameState.selectedCards.push(card);
+      updateCardVisual(cardId, true);
+      
+      // Check for match when 2 cards selected
+      if (gameState.selectedCards.length === 2) {
+        checkMatch();
+      }
+    }
+
+    // Update card visual
+    function updateCardVisual(cardId, selected) {
+      const cardEl = document.querySelector(`[data-card-id="${cardId}"]`);
+      if (cardEl) {
+        if (selected) {
+          cardEl.classList.add('selected');
+        } else {
+          cardEl.classList.remove('selected');
+        }
+      }
+    }
+
+    // Check if selected cards match
+    function checkMatch() {
+      const [card1, card2] = gameState.selectedCards;
+      
+      // Cards must be from same pair but different types
+      const isMatch = card1.pairId === card2.pairId && card1.type !== card2.type;
+      
+      setTimeout(() => {
+        if (isMatch) {
+          // Correct match!
+          handleCorrectMatch(card1, card2);
+        } else {
+          // Wrong match
+          handleWrongMatch(card1, card2);
+        }
+      }, 500);
+    }
+
+    // Handle correct match
+    function handleCorrectMatch(card1, card2) {
+      card1.matched = true;
+      card2.matched = true;
+      gameState.matchedPairs++;
+      gameState.score += 10;
+      
+      // Visual feedback
+      const cardEl1 = document.querySelector(`[data-card-id="${card1.id}"]`);
+      const cardEl2 = document.querySelector(`[data-card-id="${card2.id}"]`);
+      
+      [cardEl1, cardEl2].forEach(el => {
+        if (el) {
+          el.classList.remove('selected');
+          el.classList.add('correct', 'matched');
+          createConfetti(el);
+        }
+      });
+      
+      showScoreChange('+10', true);
+      updateStats();
+      
+      gameState.selectedCards = [];
+      
+      // Check win condition
+      if (gameState.matchedPairs === 6) {
+        setTimeout(showWinModal, 500);
+      }
+    }
+
+    // Handle wrong match
+    function handleWrongMatch(card1, card2) {
+      gameState.score = Math.max(0, gameState.score - 5);
+      
+      // Visual feedback
+      const cardEl1 = document.querySelector(`[data-card-id="${card1.id}"]`);
+      const cardEl2 = document.querySelector(`[data-card-id="${card2.id}"]`);
+      
+      [cardEl1, cardEl2].forEach(el => {
+        if (el) {
+          el.classList.remove('selected');
+          el.classList.add('wrong');
+          setTimeout(() => el.classList.remove('wrong'), 500);
+        }
+      });
+      
+      showScoreChange('-5', false);
+      updateStats();
+      
+      // Switch group
+      gameState.currentGroup = gameState.currentGroup === 1 ? 2 : 1;
+      document.getElementById('current-group').textContent = `Nhóm ${gameState.currentGroup}`;
+      
+      gameState.selectedCards = [];
+    }
+
+    // Create confetti effect
+    function createConfetti(element) {
+      const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
+      const rect = element.getBoundingClientRect();
+      
+      for (let i = 0; i < 8; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.left = `${rect.left + rect.width / 2 + (Math.random() - 0.5) * 50}px`;
+        confetti.style.top = `${rect.top + rect.height / 2}px`;
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+        document.body.appendChild(confetti);
+        
+        setTimeout(() => confetti.remove(), 1000);
+      }
+    }
+
+    // Show score change popup
+    function showScoreChange(text, isPositive) {
+      const popup = document.getElementById('score-popup');
+      popup.textContent = text;
+      popup.className = `absolute -top-2 right-2 font-bold text-lg score-change ${isPositive ? 'text-green-400' : 'text-red-400'}`;
+      popup.classList.remove('hidden');
+      
+      setTimeout(() => popup.classList.add('hidden'), 800);
+    }
+
+    // Update stats display
+    function updateStats() {
+      document.getElementById('score').textContent = gameState.score;
+      document.getElementById('matches').textContent = `${gameState.matchedPairs}/6`;
+    }
+
+    // Format time
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // Update timer display
+    function updateTimer() {
+      const timerEl = document.getElementById('timer');
+      timerEl.textContent = formatTime(gameState.timeLeft);
+      
+      // Warning when time is low
+      if (gameState.timeLeft <= 30) {
+        timerEl.classList.add('timer-warning');
+      } else {
+        timerEl.classList.remove('timer-warning');
+      }
+    }
+
+    // Start game
+    function startGame() {
+      if (gameState.isPlaying) return;
+      
+      gameState.isPlaying = true;
+      gameState.cards = createCards();
+      gameState.selectedCards = [];
+      gameState.matchedPairs = 0;
+      gameState.score = 0;
+      gameState.timeLeft = 120;
+      gameState.currentGroup = 1;
+      
+      renderBoard();
+      updateStats();
+      updateTimer();
+      document.getElementById('current-group').textContent = 'Nhóm 1';
+      
+      // Start timer
+      gameState.timer = setInterval(() => {
+        gameState.timeLeft--;
+        updateTimer();
+        
+        if (gameState.timeLeft <= 0) {
+          endGame(false);
+        }
+      }, 1000);
+      
+      document.getElementById('start-btn').disabled = true;
+      document.getElementById('start-btn').classList.add('opacity-50');
+    }
+
+    // End game
+    function endGame(won) {
+      clearInterval(gameState.timer);
+      gameState.isPlaying = false;
+      
+      if (!won) {
+        showLoseModal();
+      }
+    }
+
+    // Show win modal
+    function showWinModal() {
+      clearInterval(gameState.timer);
+      gameState.isPlaying = false;
+      
+      const modal = document.getElementById('game-over-modal');
+      document.getElementById('modal-icon').textContent = '🎉';
+      document.getElementById('modal-title').textContent = 'Xuất sắc!';
+      document.getElementById('modal-message').textContent = `Chúc mừng! Bạn đã hoàn thành trong ${formatTime(120 - gameState.timeLeft)}!`;
+      document.getElementById('final-score').textContent = gameState.score;
+      
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // Show lose modal
+    function showLoseModal() {
+      const modal = document.getElementById('game-over-modal');
+      document.getElementById('modal-icon').textContent = '⏰';
+      document.getElementById('modal-title').textContent = 'Hết giờ!';
+      document.getElementById('modal-message').textContent = `Bạn đã ghép được ${gameState.matchedPairs}/6 cặp. Thử lại nhé!`;
+      document.getElementById('final-score').textContent = gameState.score;
+      
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // Reset game
+    function resetGame() {
+      clearInterval(gameState.timer);
+      
+      gameState = {
+        cards: [],
+        selectedCards: [],
+        matchedPairs: 0,
+        score: 0,
+        timeLeft: 120,
+        timer: null,
+        isPlaying: false,
+        currentGroup: 1,
+        totalGroups: 2
+      };
+      
+      const modal = document.getElementById('game-over-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      
+      document.getElementById('start-btn').disabled = false;
+      document.getElementById('start-btn').classList.remove('opacity-50');
+      
+      document.getElementById('game-board').innerHTML = `
+        <div class="col-span-full text-center py-12 text-purple-300">
+          <span class="text-4xl mb-4 block">🎮</span>
+          <p>Nhấn nút <strong>Bắt đầu</strong> để chơi!</p>
+        </div>
+      `;
+      
+      updateStats();
+      updateTimer();
+      document.getElementById('current-group').textContent = 'Nhóm 1';
+      document.getElementById('timer').classList.remove('timer-warning');
+    }
+
+    // Initialize
+    resetGame();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d58aa9b555b832b',t:'MTc3MjM3MzQwMS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
